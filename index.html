@@ -126,15 +126,22 @@ function sortEvents(){return [...db.invoices.map(x=>({...x,type:'Fatura',index:n
 function latestIndex(){let e=sortEvents();return e.length?e[e.length-1].index:null}
 function latestInvoice(){return [...db.invoices].sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created)[0]||null}
 function monthlyUsage(month){
- const ev=sortEvents();let total=0;
- // Fatura tüketimi fatura tarihinin ayına yazılır; sonraki sayaç okumaları
- // bir önceki kronolojik indeksten fark olarak ilgili okuma ayına eklenir.
- for(let i=0;i<ev.length;i++){
-   const e=ev[i]; if(e.date.slice(0,7)!==month) continue;
-   if(e.type==='Fatura') total+=Math.max(0,num(e.consumption));
-   else if(i>0) total+=Math.max(0,e.index-ev[i-1].index);
+ const ev=sortEvents();
+ const monthEvents=ev.map((e,i)=>({...e,_i:i})).filter(e=>e.date.slice(0,7)===month);
+ // Fatura kaydı tüketimi ayrıca gösterir; sayaç okuması da aynı dönemi
+ // kapsayabileceğinden ikisini toplamak çift sayım yaratır. Ay tüketiminde
+ // sayaç okumaları arasındaki farkı esas alıyoruz. Fatura kaydı, sonraki
+ // sayaç farkları için kronolojik indeks/baseline olarak kullanılır.
+ const readings=monthEvents.filter(e=>e.type==='Sayaç');
+ if(readings.length){
+   return readings.reduce((sum,e)=>{
+     const prev=e._i>0?ev[e._i-1]:null;
+     return sum+(prev?Math.max(0,num(e.index)-num(prev.index)):0);
+   },0);
  }
- return total;
+ // O ay hiç sayaç okuması yoksa, eldeki tek tüketim verisi faturadır.
+ return monthEvents.filter(e=>e.type==='Fatura')
+   .reduce((sum,e)=>sum+Math.max(0,num(e.consumption)),0);
 }
 function lastSixMonths(){
  const now=new Date(); const months=[];
