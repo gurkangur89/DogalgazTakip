@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#103b38">
+<meta name="description" content="Doğalgaz faturalarını, sayaç hareketlerini ve aylık tüketim limitini takip et.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Doğalgaz Takip">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>Doğalgaz Takip</title>
+<style>
+:root{--bg:#f4f7f8;--card:#fff;--ink:#172b2a;--muted:#657775;--line:#e2eae8;--teal:#0f766e;--teal2:#dff4ef;--red:#b42318;--amber:#9a6700}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:#103b38;color:#fff;padding:22px max(18px,calc((100vw - 980px)/2));}
+header h1{margin:0;font-size:23px}header p{margin:5px 0 0;color:#c9e2de;font-size:13px}
+main{max-width:980px;margin:22px auto;padding:0 16px 50px}
+nav{display:flex;gap:8px;overflow:auto;margin-bottom:18px}
+nav button{border:1px solid var(--line);background:#fff;color:var(--muted);padding:10px 15px;border-radius:12px;white-space:nowrap;font-weight:650;cursor:pointer}
+nav button.active{background:var(--teal);border-color:var(--teal);color:white}
+.panel{display:none}.panel.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:17px;margin-bottom:14px;box-shadow:0 3px 12px #183c3510}
+.card h2{font-size:17px;margin:0 0 14px}.muted{color:var(--muted)}.small{font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stat{background:#f7faf9;border:1px solid var(--line);border-radius:14px;padding:14px}
+.stat .k{font-size:12px;color:var(--muted)}.stat .v{font-size:25px;font-weight:750;margin-top:3px;letter-spacing:-.5px}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:5px}.field.full{grid-column:1/-1}
+label{font-size:12px;font-weight:700;color:#425653}
+input,select{width:100%;padding:11px 12px;border:1px solid #cfdad7;border-radius:10px;background:#fff;color:var(--ink);font:inherit}
+input:focus,select:focus{outline:2px solid #9bd8ce;border-color:var(--teal)}
+button.primary{background:var(--teal);color:#fff;border:0;padding:12px 16px;border-radius:11px;font-weight:700;cursor:pointer}
+button.danger{background:#fff1f0;color:var(--red);border:1px solid #ffd2ce;padding:7px 10px;border-radius:9px;cursor:pointer}
+button.secondary{background:#edf4f2;color:#23534d;border:1px solid var(--line);padding:10px 13px;border-radius:10px;cursor:pointer}
+.actions{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.progress{height:10px;background:#e7eeec;border-radius:99px;overflow:hidden;margin:10px 0}.progress span{display:block;height:100%;background:var(--teal);border-radius:99px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:650}
+.badge{display:inline-block;border-radius:99px;background:var(--teal2);color:#08665d;padding:4px 8px;font-size:11px;font-weight:700}\n.event-kind{display:inline-flex;align-items:center;gap:7px;font-weight:700;white-space:nowrap}.event-icon{width:29px;height:29px;display:inline-grid;place-items:center;background:#f0f5f3;border:1px solid var(--line);border-radius:9px;font-size:17px}
+.notice{padding:11px 13px;background:#fff8e6;border:1px solid #f2dfaa;color:#735400;border-radius:12px;font-size:12px;margin-top:12px}
+.empty{padding:20px;text-align:center;color:var(--muted);font-size:13px}
+.right{display:flex;justify-content:space-between;gap:12px;align-items:center}
+@media(max-width:650px){.grid,.stats,form{grid-template-columns:1fr}.field.full,.actions{grid-column:auto}header{padding:18px}main{margin-top:15px}.stat .v{font-size:22px}table{font-size:12px}}
+</style>
+</head>
+<body>
+<header><div class="right"><div><h1>Doğalgaz Takip</h1><p>Faturalarını, sayaç hareketlerini ve aylık tüketim limitini tek yerde takip et.</p></div><button class="secondary" id="installBtn" style="display:none;white-space:nowrap">＋ Yükle</button></div></header>
+<main>
+<nav>
+<button class="active" data-tab="summary">Özet</button><button data-tab="invoice">Fatura girişi</button><button data-tab="meter">Sayaç girişi</button><button data-tab="limits">Aylık limit</button><button data-tab="history">Geçmiş</button>
+</nav>
+<section id="summary" class="panel active">
+<div class="card"><div class="right"><h2>Güncel durum</h2><span class="badge" id="cityBadge">Mersin</span></div>
+<div class="stats">
+<div class="stat"><div class="k">En son sayaç indeksi</div><div class="v" id="lastIndex">—</div></div>
+<div class="stat"><div class="k">Son faturadan beri tüketim</div><div class="v" id="sinceInvoice">0 m³</div></div>
+<div class="stat"><div class="k">Bu ay kaydedilen tüketim</div><div class="v" id="monthUsage">0 m³</div></div>
+<div class="stat"><div class="k">Tahmini fatura</div><div class="v" id="estimate">—</div></div>
+</div>
+<div style="margin-top:16px"><div class="right"><b id="limitLabel">Aylık limit</b><b id="limitUsage">Limit tanımlanmadı</b></div><div class="progress"><span id="limitBar" style="width:0%"></span></div><div class="right small muted"><span id="limitPct">—</span><span id="limitRemaining">—</span></div></div>
+<div class="notice" id="estimateNote">Tahmin, son faturanın ortalama TL/m³ maliyetine göre hesaplanır. Henüz fatura yoksa tahmin gösterilmez.</div>
+</div>
+<div class="grid">
+<div class="card"><h2>Son fatura</h2><div class="v" style="font-size:23px;font-weight:750" id="lastBill">—</div><div class="muted small" id="lastBillDetail">Henüz fatura girilmedi.</div></div>
+<div class="card"><h2>Son sayaç kaydı</h2><div class="v" style="font-size:23px;font-weight:750" id="lastReading">—</div><div class="muted small" id="lastReadingDetail">Henüz sayaç kaydı yok.</div></div>
+</div>
+</section>
+<section id="invoice" class="panel">
+<div class="card"><h2>Yeni fatura kaydet</h2>
+<form id="invoiceForm">
+<div class="field"><label>Fatura tarihi</label><input required type="date" id="invDate"></div>
+<div class="field"><label>Ödenen tutar (TL)</label><input required type="number" min="0" step=".01" id="invAmount" placeholder="Örn. 1350"></div>
+<div class="field"><label>İlk indeks (m³)</label><input required type="number" min="0" step=".001" id="invFirst" placeholder="Örn. 2150"></div>
+<div class="field"><label>Son indeks (m³)</label><input required type="number" min="0" step=".001" id="invLast" placeholder="Örn. 2240"></div>
+<div class="field full"><div class="muted small" id="invCalc">Tüketim ve ortalama birim maliyet otomatik hesaplanır.</div></div>
+<div class="actions"><button class="primary">Faturayı kaydet</button></div>
+</form></div>
+</section>
+<section id="meter" class="panel">
+<div class="card"><h2>Yeni sayaç okuması</h2>
+<form id="meterForm">
+<div class="field"><label>Okuma tarihi</label><input required type="date" id="meterDate"></div>
+<div class="field"><label>Sayaç indeksi (m³)</label><input required type="number" min="0" step=".001" id="meterIndex" placeholder="Örn. 2260"></div>
+<div class="field full muted small" id="meterCalc">Yeni okuma, kronolojik olarak kendisinden önceki son indeksle karşılaştırılır.</div>
+<div class="actions"><button class="primary">Sayaç kaydını ekle</button></div>
+</form>
+<div class="notice">Sayaç kaydı geçmişe dönük girilirse hareketler tarih sırasına göre yeniden hesaplanır. Aynı tarihli kayıtlar için saat bilgisi tutulmadığından son eklenen kayıt o günün son okuması kabul edilir.</div>
+</div></section>
+<section id="limits" class="panel">
+<div class="card"><h2>Şehir ve aylık tüketim limiti</h2>
+<form id="limitForm">
+<div class="field"><label>Şehir</label><input id="city" value="Mersin" required></div>
+<div class="field"><label>Ay</label><input id="limitMonth" type="month" required></div>
+<div class="field"><label>Aylık limit (m³)</label><input id="limitValue" type="number" min="0" step=".001" required placeholder="Örn. 100"></div>
+<div class="actions"><button class="primary">Limiti kaydet</button></div>
+</form><p class="muted small">Her ay için tek bir limit tanımlanır. Önceki ayların limitleri ayrı saklanır; kademe veya tarife varsayımı yapılmaz.</p>
+</div>
+<div class="card"><h2>Kayıtlı limitler</h2><div id="limitHistory"></div></div>
+</section>
+<section id="history" class="panel">
+<div class="card"><div class="right"><h2>Fatura ve sayaç geçmişi</h2><button class="secondary" id="exportBtn">JSON yedeği indir</button></div><div id="historyTable"></div></div>
+<div class="card"><div class="right"><h2>Veriler</h2><button class="danger" id="clearBtn">Tüm verileri sil</button></div><p class="muted small">Kayıtlar bu tarayıcının yerel depolamasında tutulur. Tarayıcı verilerini temizlemek kayıtları silebilir. Düzenli yedek al.</p></div>
+</section>
+</main>
+<script>
+const KEY='dogalgazTakip_v1';
+let db=JSON.parse(localStorage.getItem(KEY)||'{"invoices":[],"readings":[],"limits":[]}');
+const $=id=>document.getElementById(id);
+const num=n=>Number(n||0);
+const fmt=n=>new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2}).format(n);
+const money=n=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:2}).format(n);
+const today=()=>new Date().toLocaleDateString('en-CA');
+const monthNow=()=>today().slice(0,7);
+function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+function sortEvents(){return [...db.invoices.map(x=>({...x,type:'Fatura',index:num(x.last),date:x.date})),...db.readings.map(x=>({...x,type:'Sayaç',index:num(x.index),date:x.date}))].sort((a,b)=>a.date.localeCompare(b.date)||a.created-b.created)}
+function latestIndex(){let e=sortEvents();return e.length?e[e.length-1].index:null}
+function latestInvoice(){return [...db.invoices].sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created)[0]||null}
+function monthlyUsage(month){
+ const ev=sortEvents();let total=0;
+ // Fatura tüketimi fatura tarihinin ayına yazılır; sonraki sayaç okumaları
+ // bir önceki kronolojik indeksten fark olarak ilgili okuma ayına eklenir.
+ for(let i=0;i<ev.length;i++){
+   const e=ev[i]; if(e.date.slice(0,7)!==month) continue;
+   if(e.type==='Fatura') total+=Math.max(0,num(e.consumption));
+   else if(i>0) total+=Math.max(0,e.index-ev[i-1].index);
+ }
+ return total;
+}
+function sinceInvoice(){
+ const inv=latestInvoice();if(!inv)return null;
+ const ev=sortEvents();let base=ev.findIndex(e=>e.type==='Fatura'&&e.created===inv.created);
+ if(base<0)return 0;let end=ev.length-1;return Math.max(0,ev[end].index-inv.last);
+}
+function render(){
+ const events=sortEvents(),last=events.at(-1),inv=latestInvoice(),month=monthNow();
+ $('lastIndex').textContent=last?fmt(last.index)+' m³':'—';
+ $('sinceInvoice').textContent=(sinceInvoice()===null?'—':fmt(sinceInvoice())+' m³');
+ const usage=monthlyUsage(month);$('monthUsage').textContent=fmt(usage)+' m³';
+ $('lastBill').textContent=inv?money(inv.amount):'—';
+ $('lastBillDetail').textContent=inv?`${inv.date} · ${fmt(inv.consumption)} m³ · ${money(inv.unitCost)}/m³`:'Henüz fatura girilmedi.';
+ $('lastReading').textContent=last?fmt(last.index)+' m³':'—';
+ $('lastReadingDetail').textContent=last?`${last.date} · ${last.type} kaydı`:'Henüz sayaç kaydı yok.';
+ const lim=db.limits.find(x=>x.month===month);
+ $('cityBadge').textContent=lim?.city||'Şehir belirtilmedi';
+ $('limitLabel').textContent=`${month} aylık limit`;
+ if(lim){const pct=lim.value?usage/lim.value*100:0;$('limitUsage').textContent=`${fmt(usage)} / ${fmt(lim.value)} m³`;$('limitBar').style.width=Math.min(100,pct)+'%';$('limitPct').textContent=`Limitin %${fmt(pct)}’i kullanıldı`;$('limitRemaining').textContent=pct>100?`${fmt(usage-lim.value)} m³ aşıldı`:`${fmt(lim.value-usage)} m³ kaldı`;$('limitBar').style.background=pct>100?'#c24136':'var(--teal)';}
+ else{$('limitUsage').textContent='Limit tanımlanmadı';$('limitBar').style.width='0%';$('limitPct').textContent='—';$('limitRemaining').textContent='—'}
+ if(inv){const estimate=usage*inv.unitCost;$('estimate').textContent=money(estimate);$('estimateNote').textContent=`Tahmin: ${fmt(usage)} m³ × ${money(inv.unitCost)}/m³. Son faturanın ortalama maliyeti kullanılır; vergi, destek ve tarife değişimleri nedeniyle gerçek tutar farklı olabilir.`}
+ else{$('estimate').textContent='—';$('estimateNote').textContent='Tahmin için önce en az bir fatura kaydet. Tahmin son faturanın ortalama TL/m³ maliyetine göre yapılır.'}
+ $('historyTable').innerHTML=events.length?`<div style="overflow:auto"><table><thead><tr><th>Tarih</th><th>İşlem</th><th>İndeks</th><th>Fark / tüketim</th><th>Tutar</th></tr></thead><tbody>${events.slice().reverse().map((e,i)=>{let original=events.indexOf(e),diff=original>0?e.index-events[original-1].index:(e.type==='Fatura'?e.index-e.first:0);return `<tr><td>${e.date}</td><td><span class="event-kind"><span class="event-icon" title="${e.type==='Fatura'?'Fatura belgesi':'Sayaç okuması'}">${e.type==='Fatura'?'🧾':'🕒'}</span>${e.type}</span></td><td>${fmt(e.index)} m³</td><td>${fmt(diff)} m³</td><td>${e.type==='Fatura'?money(e.amount):'—'}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Henüz kayıt yok. İlk faturayı veya sayaç okumasını ekleyebilirsin.</div>';
+ $('limitHistory').innerHTML=db.limits.length?`<table><thead><tr><th>Şehir</th><th>Ay</th><th>Limit</th></tr></thead><tbody>${[...db.limits].sort((a,b)=>b.month.localeCompare(a.month)).map(x=>`<tr><td>${esc(x.city)}</td><td>${x.month}</td><td>${fmt(x.value)} m³</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Henüz limit tanımlanmadı.</div>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab))});
+$('invDate').value=today();$('meterDate').value=today();$('limitMonth').value=monthNow();
+function invoicePreview(){let a=num($('invFirst').value),b=num($('invLast').value),p=num($('invAmount').value);$('invCalc').textContent=b>=a&&b>a?`Tüketim: ${fmt(b-a)} m³ · Ortalama birim maliyet: ${money(p/(b-a))}/m³`:'Son indeks ilk indeksten büyük olmalı.'}
+['invFirst','invLast','invAmount'].forEach(id=>$(id).addEventListener('input',invoicePreview));
+$('meterIndex').addEventListener('input',()=>{let prev=latestIndex(),v=num($('meterIndex').value);$('meterCalc').textContent=prev===null?'İlk sayaç kaydı olacak.':v>=prev?`Son kayıt ${fmt(prev)} m³ · Fark ${fmt(v-prev)} m³`:`Uyarı: Girilen değer son indeksten düşük. Sayaç değişimi veya hatalı giriş olup olmadığını kontrol et.`});
+$('invoiceForm').onsubmit=e=>{e.preventDefault();let first=num($('invFirst').value),last=num($('invLast').value),amount=num($('invAmount').value);if(last<=first){alert('Son indeks ilk indeksten büyük olmalı.');return}db.invoices.push({date:$('invDate').value,first,last,amount,consumption:last-first,unitCost:amount/(last-first),created:Date.now()});save();e.target.reset();$('invDate').value=today();alert('Fatura kaydedildi. Sayaç geçmişi yeni fatura indeksinden devam edecek.')};
+$('meterForm').onsubmit=e=>{e.preventDefault();let index=num($('meterIndex').value),date=$('meterDate').value;let before=sortEvents().filter(x=>x.date<=date).at(-1);if(before&&index<before.index&&!confirm('Girilen indeks önceki kronolojik kayıttan düşük. Yine de kaydedilsin mi?'))return;db.readings.push({date,index,created:Date.now()});save();e.target.reset();$('meterDate').value=today();$('meterCalc').textContent='Yeni okuma, kronolojik olarak kendisinden önceki son indeksle karşılaştırılır.';alert('Sayaç kaydı eklendi. Özet yeniden hesaplandı.')};
+$('limitForm').onsubmit=e=>{e.preventDefault();let item={city:$('city').value.trim(),month:$('limitMonth').value,value:num($('limitValue').value)};db.limits=db.limits.filter(x=>x.month!==item.month);db.limits.push(item);save();alert('Aylık limit kaydedildi.')};
+$('exportBtn').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dogalgaz-takip-yedek.json';a.click();URL.revokeObjectURL(a.href)};
+$('clearBtn').onclick=()=>{if(confirm('Tüm fatura, sayaç ve limit kayıtları silinsin mi? Bu işlem geri alınamaz.')){db={invoices:[],readings:[],limits:[]};save()}};
+render();
+
+// PWA: ana ekrana yükleme ve çevrimdışı temel kullanım
+let installPrompt=null;
+const installBtn=$('installBtn');
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;installBtn.style.display='inline-block'});
+installBtn.addEventListener('click',async()=>{if(!installPrompt){alert('iPhone: Safari paylaş menüsü → Ana Ekrana Ekle. Android: Chrome menüsü → Uygulamayı yükle veya Ana ekrana ekle.');return}installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installBtn.style.display='none'});
+window.addEventListener('appinstalled',()=>{installBtn.style.display='none';installPrompt=null});
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.log('Çevrimdışı destek kaydedilemedi:',err)));}
+</script>
+</body></html>
