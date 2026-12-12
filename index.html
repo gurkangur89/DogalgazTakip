@@ -75,6 +75,8 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <div class="card"><h2>Yeni fatura kaydet</h2>
 <form id="invoiceForm">
 <div class="field"><label>Fatura tarihi</label><input required type="date" id="invDate"></div>
+<div class="field"><label>Tüketim başlangıç tarihi</label><input required type="date" id="invPeriodStart"></div>
+<div class="field"><label>Tüketim bitiş tarihi</label><input required type="date" id="invPeriodEnd"></div>
 <div class="field"><label>Ödenen tutar (TL)</label><input required type="number" min="0" step=".01" id="invAmount" placeholder="Örn. 1350"></div>
 <div class="field"><label>İlk indeks (m³)</label><input required type="number" min="0" step=".001" id="invFirst" placeholder="Örn. 2150"></div>
 <div class="field"><label>Son indeks (m³)</label><input required type="number" min="0" step=".001" id="invLast" placeholder="Örn. 2240"></div>
@@ -128,20 +130,27 @@ function latestInvoice(){return [...db.invoices].sort((a,b)=>b.date.localeCompar
 function monthlyUsage(month){
  const ev=sortEvents();
  const monthEvents=ev.map((e,i)=>({...e,_i:i})).filter(e=>e.date.slice(0,7)===month);
- // Fatura kaydı tüketimi ayrıca gösterir; sayaç okuması da aynı dönemi
- // kapsayabileceğinden ikisini toplamak çift sayım yaratır. Ay tüketiminde
- // sayaç okumaları arasındaki farkı esas alıyoruz. Fatura kaydı, sonraki
- // sayaç farkları için kronolojik indeks/baseline olarak kullanılır.
  const readings=monthEvents.filter(e=>e.type==='Sayaç');
+ // Sayaç okumaları ay içindeki tüketimi doğrudan gösteriyorsa onları esas al.
  if(readings.length){
    return readings.reduce((sum,e)=>{
      const prev=e._i>0?ev[e._i-1]:null;
      return sum+(prev?Math.max(0,num(e.index)-num(prev.index)):0);
    },0);
  }
- // O ay hiç sayaç okuması yoksa, eldeki tek tüketim verisi faturadır.
- return monthEvents.filter(e=>e.type==='Fatura')
-   .reduce((sum,e)=>sum+Math.max(0,num(e.consumption)),0);
+ // Sayaç okuması olmayan aylarda faturanın tüketimini gerçek tüketim
+ // başlangıç/bitiş tarihleri arasındaki gün sayısına göre aylara dağıt.
+ const monthStart=new Date(month+'-01T00:00:00');
+ const monthEnd=new Date(monthStart.getFullYear(),monthStart.getMonth()+1,1);
+ return db.invoices.reduce((sum,x)=>{
+   const a=x.periodStart||x.date, b=x.periodEnd||x.date;
+   if(!a||!b||b<a)return sum;
+   const startDate=new Date(a+'T00:00:00');
+   const endExclusive=new Date(new Date(b+'T00:00:00').getTime()+86400000);
+   const overlap=Math.max(0,Math.min(endExclusive,monthEnd)-Math.max(startDate,monthStart));
+   const total=Math.max(1,endExclusive-startDate);
+   return sum+num(x.consumption)*(overlap/total);
+ },0);
 }
 function lastSixMonths(){
  const now=new Date(); const months=[];
@@ -180,11 +189,11 @@ function render(){
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab))});
-$('invDate').value=today();$('meterDate').value=today();$('limitMonth').value=monthNow();
+$('invDate').value=today();$('invPeriodStart').value=today();$('invPeriodEnd').value=today();$('meterDate').value=today();$('limitMonth').value=monthNow();
 function invoicePreview(){let a=num($('invFirst').value),b=num($('invLast').value),p=num($('invAmount').value);$('invCalc').textContent=b>=a&&b>a?`Tüketim: ${fmt(b-a)} m³ · Ortalama birim maliyet: ${money(p/(b-a))}/m³`:'Son indeks ilk indeksten büyük olmalı.'}
 ['invFirst','invLast','invAmount'].forEach(id=>$(id).addEventListener('input',invoicePreview));
 $('meterIndex').addEventListener('input',()=>{let prev=latestIndex(),v=num($('meterIndex').value);$('meterCalc').textContent=prev===null?'İlk sayaç kaydı olacak.':v>=prev?`Son kayıt ${fmt(prev)} m³ · Fark ${fmt(v-prev)} m³`:`Uyarı: Girilen değer son indeksten düşük. Sayaç değişimi veya hatalı giriş olup olmadığını kontrol et.`});
-$('invoiceForm').onsubmit=e=>{e.preventDefault();let first=num($('invFirst').value),last=num($('invLast').value),amount=num($('invAmount').value);if(last<=first){alert('Son indeks ilk indeksten büyük olmalı.');return}db.invoices.push({date:$('invDate').value,first,last,amount,consumption:last-first,unitCost:amount/(last-first),created:Date.now()});save();e.target.reset();$('invDate').value=today();alert('Fatura kaydedildi. Sayaç geçmişi yeni fatura indeksinden devam edecek.')};
+$('invoiceForm').onsubmit=e=>{e.preventDefault();let first=num($('invFirst').value),last=num($('invLast').value),amount=num($('invAmount').value),date=$('invDate').value,periodStart=$('invPeriodStart').value,periodEnd=$('invPeriodEnd').value;if(last<=first){alert('Son indeks ilk indeksten büyük olmalı.');return}if(!periodStart||!periodEnd||periodEnd<periodStart){alert('Tüketim başlangıç ve bitiş tarihlerini kontrol et.');return}db.invoices.push({date,periodStart,periodEnd,first,last,amount,consumption:last-first,unitCost:amount/(last-first),created:Date.now()});save();e.target.reset();$('invDate').value=today();$('invPeriodStart').value=today();$('invPeriodEnd').value=today();alert('Fatura kaydedildi. Sayaç geçmişi yeni fatura indeksinden devam edecek.')};
 $('meterForm').onsubmit=e=>{e.preventDefault();let index=num($('meterIndex').value),date=$('meterDate').value;let before=sortEvents().filter(x=>x.date<=date).at(-1);if(before&&index<before.index&&!confirm('Girilen indeks önceki kronolojik kayıttan düşük. Yine de kaydedilsin mi?'))return;db.readings.push({date,index,created:Date.now()});save();e.target.reset();$('meterDate').value=today();$('meterCalc').textContent='Yeni okuma, kronolojik olarak kendisinden önceki son indeksle karşılaştırılır.';alert('Sayaç kaydı eklendi. Özet yeniden hesaplandı.')};
 $('limitForm').onsubmit=e=>{e.preventDefault();let item={city:$('city').value.trim(),month:$('limitMonth').value,value:num($('limitValue').value)};db.limits=db.limits.filter(x=>x.month!==item.month);db.limits.push(item);save();alert('Aylık limit kaydedildi.')};
 $('exportBtn').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dogalgaz-takip-yedek.json';a.click();URL.revokeObjectURL(a.href)};
@@ -200,13 +209,13 @@ function openEditor(kind,id){
  else {arr=db.limits;item=arr.find(x=>x.month===id)}
  if(!item)return;editing={kind,id,item};
  let html='';
- if(kind==='invoice')html=field('Fatura tarihi','edDate',item.date,'date')+field('Ödenen tutar (TL)','edAmount',item.amount,'number','.01')+field('İlk indeks (m³)','edFirst',item.first,'number','.001')+field('Son indeks (m³)','edLast',item.last,'number','.001');
+ if(kind==='invoice')html=field('Fatura tarihi','edDate',item.date,'date')+field('Tüketim başlangıç tarihi','edPeriodStart',item.periodStart||item.date,'date')+field('Tüketim bitiş tarihi','edPeriodEnd',item.periodEnd||item.date,'date')+field('Ödenen tutar (TL)','edAmount',item.amount,'number','.01')+field('İlk indeks (m³)','edFirst',item.first,'number','.001')+field('Son indeks (m³)','edLast',item.last,'number','.001');
  else if(kind==='reading')html=field('Okuma tarihi','edDate',item.date,'date')+field('Sayaç indeksi (m³)','edIndex',item.index,'number','.001');
  else html=field('Şehir','edCity',item.city)+field('Ay','edMonth',item.month,'month')+field('Aylık limit (m³)','edValue',item.value,'number','.001');
  $('editTitle').textContent=kind==='invoice'?'Faturayı düzenle':kind==='reading'?'Sayaç kaydını düzenle':'Aylık limiti düzenle';$('editFields').innerHTML=html;$('editBackdrop').classList.add('open');
 }
 $('editForm').onsubmit=e=>{e.preventDefault();if(!editing)return;const {kind,item}=editing;
- if(kind==='invoice'){const date=$('edDate').value,first=Number($('edFirst').value),last=Number($('edLast').value),amount=Number($('edAmount').value);if(!date||![first,last,amount].every(Number.isFinite)||first<0||last<=first||amount<0){alert('Fatura bilgilerini kontrol et. Son indeks ilk indeksten büyük olmalı.');return}Object.assign(item,{date,first,last,amount,consumption:last-first,unitCost:amount/(last-first)});}
+ if(kind==='invoice'){const date=$('edDate').value,periodStart=$('edPeriodStart').value,periodEnd=$('edPeriodEnd').value,first=Number($('edFirst').value),last=Number($('edLast').value),amount=Number($('edAmount').value);if(!date||!periodStart||!periodEnd||periodEnd<periodStart||![first,last,amount].every(Number.isFinite)||first<0||last<=first||amount<0){alert('Fatura bilgilerini kontrol et. Son indeks ilk indeksten büyük olmalı.');return}Object.assign(item,{date,periodStart,periodEnd,first,last,amount,consumption:last-first,unitCost:amount/(last-first)});}
  else if(kind==='reading'){const date=$('edDate').value,index=Number($('edIndex').value);if(!date||!Number.isFinite(index)||index<0){alert('Tarih ve sayaç indeksini kontrol et.');return}Object.assign(item,{date,index});}
  else {const city=$('edCity').value.trim(),month=$('edMonth').value,value=Number($('edValue').value);if(!city||!month||!Number.isFinite(value)||value<0){alert('Şehir, ay ve limit değerini kontrol et.');return}if(month!==item.month&&db.limits.some(x=>x!==item&&x.month===month)){alert('Bu ay için zaten bir limit var.');return}Object.assign(item,{city,month,value});}
  closeEditor();save();alert('Yalnızca seçtiğin kayıt güncellendi. Özetler yeniden hesaplandı.');
