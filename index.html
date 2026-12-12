@@ -2,14 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#103b38">
 <meta name="description" content="Doğalgaz faturalarını, sayaç hareketlerini ve aylık tüketim limitini takip et.">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Doğalgaz Takip">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>Doğalgaz Takip</title>
 <style>
@@ -47,7 +40,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 </style>
 </head>
 <body>
-<header><div class="right"><div><h1>Doğalgaz Takip</h1><p>Faturalarını, sayaç hareketlerini ve aylık tüketim limitini tek yerde takip et.</p></div><button class="secondary" id="installBtn" style="display:none;white-space:nowrap">＋ Yükle</button></div></header>
+<header><div><h1>Doğalgaz Takip</h1><p>Faturalarını, sayaç hareketlerini ve aylık tüketim limitini tek yerde takip et.</p></div></header>
 <main>
 <nav>
 <button class="active" data-tab="summary">Özet</button><button data-tab="invoice">Fatura girişi</button><button data-tab="meter">Sayaç girişi</button><button data-tab="limits">Aylık limit</button><button data-tab="history">Geçmiş</button>
@@ -62,6 +55,15 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 </div>
 <div style="margin-top:16px"><div class="right"><b id="limitLabel">Aylık limit</b><b id="limitUsage">Limit tanımlanmadı</b></div><div class="progress"><span id="limitBar" style="width:0%"></span></div><div class="right small muted"><span id="limitPct">—</span><span id="limitRemaining">—</span></div></div>
 <div class="notice" id="estimateNote">Tahmin, son faturanın ortalama TL/m³ maliyetine göre hesaplanır. Henüz fatura yoksa tahmin gösterilmez.</div>
+</div>
+<div class="card">
+<h2>Son 6 ayın özeti</h2>
+<div class="stats">
+<div class="stat"><div class="k">Toplam tüketim</div><div class="v" id="sixMonthUsage">0 m³</div></div>
+<div class="stat"><div class="k">Toplam ödenen</div><div class="v" id="sixMonthPaid">0 ₺</div></div>
+</div>
+<div class="muted small" style="margin:12px 0 8px">Ay bazında tüketim ve fatura ödemeleri</div>
+<div id="sixMonthTable"></div>
 </div>
 <div class="grid">
 <div class="card"><h2>Son fatura</h2><div class="v" style="font-size:23px;font-weight:750" id="lastBill">—</div><div class="muted small" id="lastBillDetail">Henüz fatura girilmedi.</div></div>
@@ -129,6 +131,11 @@ function monthlyUsage(month){
  }
  return total;
 }
+function lastSixMonths(){
+ const now=new Date(); const months=[];
+ for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`)}
+ return months;
+}
 function sinceInvoice(){
  const inv=latestInvoice();if(!inv)return null;
  const ev=sortEvents();let base=ev.findIndex(e=>e.type==='Fatura'&&e.created===inv.created);
@@ -139,6 +146,12 @@ function render(){
  $('lastIndex').textContent=last?fmt(last.index)+' m³':'—';
  $('sinceInvoice').textContent=(sinceInvoice()===null?'—':fmt(sinceInvoice())+' m³');
  const usage=monthlyUsage(month);$('monthUsage').textContent=fmt(usage)+' m³';
+ const sixMonths=lastSixMonths();
+ const sixUsage=sixMonths.reduce((sum,m)=>sum+monthlyUsage(m),0);
+ const sixPaid=sixMonths.reduce((sum,m)=>sum+db.invoices.filter(x=>x.date.slice(0,7)===m).reduce((s,x)=>s+num(x.amount),0),0);
+ $('sixMonthUsage').textContent=fmt(sixUsage)+' m³';
+ $('sixMonthPaid').textContent=money(sixPaid);
+ $('sixMonthTable').innerHTML=`<div style="overflow:auto"><table><thead><tr><th>Ay</th><th>Tüketim</th><th>Ödenen</th></tr></thead><tbody>${sixMonths.map(m=>{const u=monthlyUsage(m),paid=db.invoices.filter(x=>x.date.slice(0,7)===m).reduce((sum,x)=>sum+num(x.amount),0);const [y,mo]=m.split('-');return `<tr><td>${mo}/${y}</td><td>${fmt(u)} m³</td><td>${money(paid)}</td></tr>`}).join('')}</tbody></table></div>`;
  $('lastBill').textContent=inv?money(inv.amount):'—';
  $('lastBillDetail').textContent=inv?`${inv.date} · ${fmt(inv.consumption)} m³ · ${money(inv.unitCost)}/m³`:'Henüz fatura girilmedi.';
  $('lastReading').textContent=last?fmt(last.index)+' m³':'—';
@@ -166,12 +179,5 @@ $('exportBtn').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:
 $('clearBtn').onclick=()=>{if(confirm('Tüm fatura, sayaç ve limit kayıtları silinsin mi? Bu işlem geri alınamaz.')){db={invoices:[],readings:[],limits:[]};save()}};
 render();
 
-// PWA: ana ekrana yükleme ve çevrimdışı temel kullanım
-let installPrompt=null;
-const installBtn=$('installBtn');
-window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;installBtn.style.display='inline-block'});
-installBtn.addEventListener('click',async()=>{if(!installPrompt){alert('iPhone: Safari paylaş menüsü → Ana Ekrana Ekle. Android: Chrome menüsü → Uygulamayı yükle veya Ana ekrana ekle.');return}installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installBtn.style.display='none'});
-window.addEventListener('appinstalled',()=>{installBtn.style.display='none';installPrompt=null});
-if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.log('Çevrimdışı destek kaydedilemedi:',err)));}
 </script>
 </body></html>

@@ -1,22 +1,19 @@
-# Doğalgaz Takip – Ana ekrana eklenebilir uygulama (PWA)
+# Doğalgaz Takip – Web sitesi
 
-Bu proje Android ve iPhone'da tarayıcıdan açılıp ana ekrana eklenebilen bir PWA'dır. App Store veya Google Play hesabı gerektirmez.
+Bu proje, doğalgaz faturalarını, sayaç okumalarını, aylık tüketim limitlerini ve son 6 aylık tüketim/ödeme toplamlarını takip etmek için hazırlanmış sade bir web sitesidir. PWA, uygulama yükleme veya çevrimdışı çalışma gerektirmez.
 
 ## GitHub Pages ile yayınlama
-1. Bu klasörün **içindeki tüm dosyaları** GitHub deposunun kök dizinine yükleyin.
-2. Repository → **Settings → Pages** bölümüne gidin.
-3. **Deploy from a branch** seçin; Branch: `main`, Folder: `/(root)` seçip Save'e basın.
-4. GitHub'ın verdiği `https://kullanici.github.io/repo/` adresini açın.
+1. Bu klasörün içindeki `index.html` dosyasını GitHub deposunun kök dizinine yükleyin.
+2. Repository → Settings → Pages bölümünde **Deploy from a branch** seçin.
+3. Branch `main`, klasör `/(root)` seçip Save'e basın.
+4. Site adresi repository adına göre `https://gurkangur89.github.io/REPOSITORY-ADI/` biçiminde olur.
 
-## Telefona yükleme
-- **Android:** Chrome'da siteyi açın → menü → “Uygulamayı yükle” veya “Ana ekrana ekle”.
-- **iPhone:** Safari'de siteyi açın → Paylaş → “Ana Ekrana Ekle”.
+## Özellikler
+- Fatura ve sayaç kaydı
+- Tüketim ve ortalama birim maliyet hesabı
+- Aylık manuel tüketim limiti
+- Son 6 ay toplam tüketim ve ödenen tutar özeti
+- JSON yedekleme
 
 ## Veri saklama
-Kayıtlar cihazdaki tarayıcı depolamasında tutulur. Bu nedenle cihazlar arasında otomatik senkronizasyon yoktur. Tarayıcı verilerini temizlemek kayıtları silebilir; Geçmiş bölümünden JSON yedeği alın. Çevrimdışı açılış için service worker önbelleği kullanılır.
-
-## Dosyalar
-- `index.html`: uygulama
-- `manifest.webmanifest`: ana ekran uygulama tanımı
-- `sw.js`: çevrimdışı önbellek
-- `icons/`: uygulama simgeleri
+Kayıtlar kullanılan tarayıcının yerel depolamasında tutulur. Farklı cihazlar arasında otomatik senkronizasyon yoktur. Tarayıcı verilerini temizlemek kayıtları silebilir; Geçmiş bölümünden düzenli JSON yedeği alın.
