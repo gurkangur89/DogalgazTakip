@@ -29,6 +29,7 @@ input:focus,select:focus{outline:2px solid #9bd8ce;border-color:var(--teal)}
 button.primary{background:var(--teal);color:#fff;border:0;padding:12px 16px;border-radius:11px;font-weight:700;cursor:pointer}
 button.danger{background:#fff1f0;color:var(--red);border:1px solid #ffd2ce;padding:7px 10px;border-radius:9px;cursor:pointer}
 button.secondary{background:#edf4f2;color:#23534d;border:1px solid var(--line);padding:10px 13px;border-radius:10px;cursor:pointer}
+button.mini{padding:6px 9px;border-radius:8px;border:1px solid var(--line);background:#edf4f2;color:#23534d;cursor:pointer;font-size:12px;font-weight:650}button.mini.del{background:#fff1f0;color:var(--red);border-color:#ffd2ce}.row-actions{display:flex;gap:5px;white-space:nowrap}
 .actions{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .progress{height:10px;background:#e7eeec;border-radius:99px;overflow:hidden;margin:10px 0}.progress span{display:block;height:100%;background:var(--teal);border-radius:99px}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:650}
@@ -163,8 +164,8 @@ function render(){
  else{$('limitUsage').textContent='Limit tanımlanmadı';$('limitBar').style.width='0%';$('limitPct').textContent='—';$('limitRemaining').textContent='—'}
  if(inv){const estimate=usage*inv.unitCost;$('estimate').textContent=money(estimate);$('estimateNote').textContent=`Tahmin: ${fmt(usage)} m³ × ${money(inv.unitCost)}/m³. Son faturanın ortalama maliyeti kullanılır; vergi, destek ve tarife değişimleri nedeniyle gerçek tutar farklı olabilir.`}
  else{$('estimate').textContent='—';$('estimateNote').textContent='Tahmin için önce en az bir fatura kaydet. Tahmin son faturanın ortalama TL/m³ maliyetine göre yapılır.'}
- $('historyTable').innerHTML=events.length?`<div style="overflow:auto"><table><thead><tr><th>Tarih</th><th>İşlem</th><th>İndeks</th><th>Fark / tüketim</th><th>Tutar</th></tr></thead><tbody>${events.slice().reverse().map((e,i)=>{let original=events.indexOf(e),diff=original>0?e.index-events[original-1].index:(e.type==='Fatura'?e.index-e.first:0);return `<tr><td>${e.date}</td><td><span class="event-kind"><span class="event-icon" title="${e.type==='Fatura'?'Fatura belgesi':'Sayaç okuması'}">${e.type==='Fatura'?'🧾':'🕒'}</span>${e.type}</span></td><td>${fmt(e.index)} m³</td><td>${fmt(diff)} m³</td><td>${e.type==='Fatura'?money(e.amount):'—'}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Henüz kayıt yok. İlk faturayı veya sayaç okumasını ekleyebilirsin.</div>';
- $('limitHistory').innerHTML=db.limits.length?`<table><thead><tr><th>Şehir</th><th>Ay</th><th>Limit</th></tr></thead><tbody>${[...db.limits].sort((a,b)=>b.month.localeCompare(a.month)).map(x=>`<tr><td>${esc(x.city)}</td><td>${x.month}</td><td>${fmt(x.value)} m³</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Henüz limit tanımlanmadı.</div>';
+ $('historyTable').innerHTML=events.length?`<div style="overflow:auto"><table><thead><tr><th>Tarih</th><th>İşlem</th><th>İndeks</th><th>Fark / tüketim</th><th>Tutar</th><th>İşlem</th></tr></thead><tbody>${events.slice().reverse().map((e,i)=>{let original=events.indexOf(e),diff=original>0?e.index-events[original-1].index:(e.type==='Fatura'?e.index-e.first:0);return `<tr><td>${e.date}</td><td><span class="event-kind"><span class="event-icon" title="${e.type==='Fatura'?'Fatura belgesi':'Sayaç okuması'}">${e.type==='Fatura'?'🧾':'🕒'}</span>${e.type}</span></td><td>${fmt(e.index)} m³</td><td>${fmt(diff)} m³</td><td>${e.type==='Fatura'?money(e.amount):'—'}</td><td><div class="row-actions"><button class="mini" data-action="edit" data-type="${e.type==='Fatura'?'invoice':'reading'}" data-id="${e.created}">Düzenle</button><button class="mini del" data-action="delete" data-type="${e.type==='Fatura'?'invoice':'reading'}" data-id="${e.created}">Sil</button></div></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Henüz kayıt yok. İlk faturayı veya sayaç okumasını ekleyebilirsin.</div>';
+ $('limitHistory').innerHTML=db.limits.length?`<table><thead><tr><th>Şehir</th><th>Ay</th><th>Limit</th><th>İşlem</th></tr></thead><tbody>${[...db.limits].sort((a,b)=>b.month.localeCompare(a.month)).map(x=>`<tr><td>${esc(x.city)}</td><td>${x.month}</td><td>${fmt(x.value)} m³</td><td><div class="row-actions"><button class="mini" data-action="edit-limit" data-id="${esc(x.month)}">Düzenle</button><button class="mini del" data-action="delete-limit" data-id="${esc(x.month)}">Sil</button></div></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Henüz limit tanımlanmadı.</div>';
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab))});
@@ -177,6 +178,34 @@ $('meterForm').onsubmit=e=>{e.preventDefault();let index=num($('meterIndex').val
 $('limitForm').onsubmit=e=>{e.preventDefault();let item={city:$('city').value.trim(),month:$('limitMonth').value,value:num($('limitValue').value)};db.limits=db.limits.filter(x=>x.month!==item.month);db.limits.push(item);save();alert('Aylık limit kaydedildi.')};
 $('exportBtn').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dogalgaz-takip-yedek.json';a.click();URL.revokeObjectURL(a.href)};
 $('clearBtn').onclick=()=>{if(confirm('Tüm fatura, sayaç ve limit kayıtları silinsin mi? Bu işlem geri alınamaz.')){db={invoices:[],readings:[],limits:[]};save()}};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-action]');if(!b)return;
+ const action=b.dataset.action,id=b.dataset.id,type=b.dataset.type;
+ if(action==='delete'||action==='edit'){
+   const arr=type==='invoice'?db.invoices:db.readings;const i=arr.findIndex(x=>String(x.created)===id);if(i<0)return;const item=arr[i];
+   if(action==='delete'){if(confirm(`${type==='invoice'?'Fatura':'Sayaç'} kaydı silinsin mi? Bu işlem özetleri ve tüketim hesaplarını yeniden hesaplar.`)){arr.splice(i,1);save()}return}
+   if(type==='invoice'){
+     const date=prompt('Fatura tarihi (YYYY-AA-GG):',item.date);if(date===null)return;
+     const first=prompt('İlk indeks (m³):',item.first);if(first===null)return;
+     const last=prompt('Son indeks (m³):',item.last);if(last===null)return;
+     const amount=prompt('Ödenen tutar (TL):',item.amount);if(amount===null)return;
+     const f=Number(first),l=Number(last),a=Number(amount);if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(f)||!Number.isFinite(l)||!Number.isFinite(a)||l<=f||a<0){alert('Bilgileri kontrol et. Son indeks ilk indeksten büyük, tutar sıfır veya daha fazla olmalı.');return}
+     Object.assign(item,{date,first:f,last:l,amount:a,consumption:l-f,unitCost:a/(l-f)});
+   }else{
+     const date=prompt('Okuma tarihi (YYYY-AA-GG):',item.date);if(date===null)return;
+     const index=prompt('Sayaç indeksi (m³):',item.index);if(index===null)return;const v=Number(index);
+     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(v)||v<0){alert('Tarih veya indeks geçersiz.');return}Object.assign(item,{date,index:v});
+   }
+   save();alert('Kayıt güncellendi; özet ve tüketim hesapları yeniden hesaplandı.');
+ }else if(action==='delete-limit'){
+   if(confirm(`${id} ayına ait limit silinsin mi?`)){db.limits=db.limits.filter(x=>x.month!==id);save()}
+ }else if(action==='edit-limit'){
+   const item=db.limits.find(x=>x.month===id);if(!item)return;
+   const city=prompt('Şehir:',item.city);if(city===null)return;const value=prompt('Aylık limit (m³):',item.value);if(value===null)return;const v=Number(value);
+   if(!city.trim()||!Number.isFinite(v)||v<0){alert('Şehir ve limit değerini kontrol et.');return}item.city=city.trim();item.value=v;save();alert('Limit güncellendi.');
+ }
+});
+
 render();
 
 </script>
