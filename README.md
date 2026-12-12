@@ -1,12 +1,5 @@
 # Doğalgaz Takip
 
-GitHub Pages üzerinde yayınlanabilen sade web uygulaması.
+GitHub Pages üzerinde PWA olarak yayınlanabilir. Android Chrome: siteyi aç → ⋮ → Uygulamayı yükle (veya Ana ekrana ekle). iPhone Safari: Paylaş → Ana Ekrana Ekle.
 
-- Fatura ve sayaç kaydı
-- Tek tek kayıt düzenleme ve silme
-- Aylık limit takibi
-- Son 6 ay tüketim ve ödeme özeti
-
-Veriler tarayıcının yerel depolamasında (`dogalgazTakip_v1`) saklanır. Güncelleme öncesi uygulamadaki JSON yedekleme özelliğini kullanmanız önerilir.
-
-Aylık tüketimde aynı döneme ait fatura tüketimi ile sayaç farkının üst üste eklenmesini önlemek için, ilgili ayda sayaç okuması varsa aylık toplam sayaç okumaları arasındaki farklardan hesaplanır. O ay sayaç okuması yoksa fatura tüketimi kullanılır.
+Dosyaları repository ana dizinine yükleyin: index.html, manifest.webmanifest, sw.js ve icons klasörü. HTTPS zorunludur. Veriler tarayıcıdaki localStorage içinde kalır; cihazlar arasında otomatik eşitlenmez.
